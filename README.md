@@ -7,6 +7,7 @@ application code never has to know which algorithm or container format is in use
 - **Compression providers:** GZip, Brotli, Zstandard (zstd)
 - **Archive providers:** Tar, Zip
 - **Composition:** layer any compression over any archive (`tar.gz`, `tar.zst`, `tar.br`)
+- **`Archive` facade:** one-line create/extract with format chosen from the file extension
 - **Hardened extraction:** path-traversal (zip-slip), absolute-path, and symlink
   rejection, plus decompression-bomb limits
 - Synchronous and asynchronous APIs throughout
@@ -108,8 +109,32 @@ public sealed class DataExportService(ICompressionProvider compression)
 
 ## Archives
 
-Pack and extract whole directories with a single call. Extraction is hardened —
-see [Extraction safety](#extraction-safety).
+### The quick way — `Archive`
+
+The `Archive` facade picks the format from the file extension, so you don't need
+to know (or name) a provider. One `using`, one call:
+
+```csharp
+using DeepSigma.Compression;
+
+// Format is chosen from the extension (.tar, .zip, .tar.gz/.tgz, .tar.br, .tar.zst/.tzst).
+Archive.CreateFromDirectory("input-folder", "backup.tar.zst");
+
+Archive.ExtractToDirectory("backup.tar.zst", "restored-folder");
+```
+
+You can also detect the format or get a provider from a path:
+
+```csharp
+ArchiveFileFormat format = Archive.GetFormat("backup.tgz"); // TarGZip
+IArchiveProvider provider = Archive.GetProvider("backup.zip");
+```
+
+Use the providers directly (below) when you need custom compression levels or
+want to work with streams rather than file paths. Extraction is hardened either
+way — see [Extraction safety](#extraction-safety).
+
+### Using providers directly
 
 ```csharp
 using DeepSigma.Compression.Archives.Tar;
