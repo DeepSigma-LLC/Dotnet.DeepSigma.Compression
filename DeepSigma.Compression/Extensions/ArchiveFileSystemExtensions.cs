@@ -3,12 +3,26 @@ using DeepSigma.Compression.Models;
 
 namespace DeepSigma.Compression.Extensions;
 
+/// <summary>
+/// High-level helpers for packing a directory into an archive and extracting an
+/// archive back to a directory. Extraction is hardened against path traversal
+/// (zip-slip), absolute paths, reparse points/symlinks, and decompression bombs
+/// via the limits on <see cref="ArchiveExtractionOptions"/>.
+/// </summary>
 public static class ArchiveFileSystemExtensions
 {
     private const int BufferSize = 81920;
 
     #region Directory Creation - Stream
 
+    /// <summary>
+    /// Packs the contents of <paramref name="sourceDirectory"/> into an archive written to <paramref name="destination"/>.
+    /// </summary>
+    /// <param name="provider">The archive provider.</param>
+    /// <param name="sourceDirectory">The directory whose contents are archived.</param>
+    /// <param name="destination">The stream that receives the archive bytes.</param>
+    /// <param name="options">Options controlling how the directory is packed. Defaults to <see cref="ArchiveCreationOptions"/> defaults.</param>
+    /// <param name="leaveOpen"><c>true</c> to leave <paramref name="destination"/> open after writing.</param>
     public static void CreateFromDirectory(
         this IArchiveProvider provider,
         string sourceDirectory,
@@ -53,6 +67,15 @@ public static class ArchiveFileSystemExtensions
         }
     }
 
+    /// <summary>
+    /// Asynchronously packs the contents of <paramref name="sourceDirectory"/> into an archive written to <paramref name="destination"/>.
+    /// </summary>
+    /// <param name="provider">The archive provider.</param>
+    /// <param name="sourceDirectory">The directory whose contents are archived.</param>
+    /// <param name="destination">The stream that receives the archive bytes.</param>
+    /// <param name="options">Options controlling how the directory is packed. Defaults to <see cref="ArchiveCreationOptions"/> defaults.</param>
+    /// <param name="leaveOpen"><c>true</c> to leave <paramref name="destination"/> open after writing.</param>
+    /// <param name="cancellationToken">A token used to cancel the operation.</param>
     public static async Task CreateFromDirectoryAsync(
         this IArchiveProvider provider,
         string sourceDirectory,
@@ -115,6 +138,13 @@ public static class ArchiveFileSystemExtensions
 
     #region Directory Creation - File Path
 
+    /// <summary>
+    /// Packs the contents of <paramref name="sourceDirectory"/> into a new archive file at <paramref name="destinationArchivePath"/>.
+    /// </summary>
+    /// <param name="provider">The archive provider.</param>
+    /// <param name="sourceDirectory">The directory whose contents are archived.</param>
+    /// <param name="destinationArchivePath">The path of the archive file to create. Must be outside <paramref name="sourceDirectory"/> and must not already exist.</param>
+    /// <param name="options">Options controlling how the directory is packed. Defaults to <see cref="ArchiveCreationOptions"/> defaults.</param>
     public static void CreateFromDirectory(
         this IArchiveProvider provider,
         string sourceDirectory,
@@ -143,6 +173,14 @@ public static class ArchiveFileSystemExtensions
             leaveOpen: true);
     }
 
+    /// <summary>
+    /// Asynchronously packs the contents of <paramref name="sourceDirectory"/> into a new archive file at <paramref name="destinationArchivePath"/>.
+    /// </summary>
+    /// <param name="provider">The archive provider.</param>
+    /// <param name="sourceDirectory">The directory whose contents are archived.</param>
+    /// <param name="destinationArchivePath">The path of the archive file to create. Must be outside <paramref name="sourceDirectory"/> and must not already exist.</param>
+    /// <param name="options">Options controlling how the directory is packed. Defaults to <see cref="ArchiveCreationOptions"/> defaults.</param>
+    /// <param name="cancellationToken">A token used to cancel the operation.</param>
     public static async Task CreateFromDirectoryAsync(
         this IArchiveProvider provider,
         string sourceDirectory,
@@ -176,6 +214,15 @@ public static class ArchiveFileSystemExtensions
 
     #region Directory Extraction - Stream
 
+    /// <summary>
+    /// Extracts the archive in <paramref name="source"/> to <paramref name="destinationDirectory"/>.
+    /// </summary>
+    /// <param name="provider">The archive provider.</param>
+    /// <param name="source">The stream containing the archive bytes.</param>
+    /// <param name="destinationDirectory">The directory to extract into. Created if it does not exist.</param>
+    /// <param name="options">Extraction options, including safety limits. Defaults to <see cref="ArchiveExtractionOptions"/> defaults.</param>
+    /// <param name="leaveOpen"><c>true</c> to leave <paramref name="source"/> open after extraction.</param>
+    /// <exception cref="InvalidDataException">An entry has an unsafe name or a safety limit was exceeded.</exception>
     public static void ExtractToDirectory(
         this IArchiveProvider provider,
         Stream source,
@@ -258,6 +305,16 @@ public static class ArchiveFileSystemExtensions
         }
     }
 
+    /// <summary>
+    /// Asynchronously extracts the archive in <paramref name="source"/> to <paramref name="destinationDirectory"/>.
+    /// </summary>
+    /// <param name="provider">The archive provider.</param>
+    /// <param name="source">The stream containing the archive bytes.</param>
+    /// <param name="destinationDirectory">The directory to extract into. Created if it does not exist.</param>
+    /// <param name="options">Extraction options, including safety limits. Defaults to <see cref="ArchiveExtractionOptions"/> defaults.</param>
+    /// <param name="leaveOpen"><c>true</c> to leave <paramref name="source"/> open after extraction.</param>
+    /// <param name="cancellationToken">A token used to cancel the operation.</param>
+    /// <exception cref="InvalidDataException">An entry has an unsafe name or a safety limit was exceeded.</exception>
     public static async Task ExtractToDirectoryAsync(
         this IArchiveProvider provider,
         Stream source,
@@ -347,6 +404,14 @@ public static class ArchiveFileSystemExtensions
 
     #region Directory Extraction - File Path
 
+    /// <summary>
+    /// Extracts the archive file at <paramref name="sourceArchivePath"/> to <paramref name="destinationDirectory"/>.
+    /// </summary>
+    /// <param name="provider">The archive provider.</param>
+    /// <param name="sourceArchivePath">The path of the archive file to extract.</param>
+    /// <param name="destinationDirectory">The directory to extract into. Created if it does not exist.</param>
+    /// <param name="options">Extraction options, including safety limits. Defaults to <see cref="ArchiveExtractionOptions"/> defaults.</param>
+    /// <exception cref="InvalidDataException">An entry has an unsafe name or a safety limit was exceeded.</exception>
     public static void ExtractToDirectory(
         this IArchiveProvider provider,
         string sourceArchivePath,
@@ -365,6 +430,15 @@ public static class ArchiveFileSystemExtensions
             leaveOpen: true);
     }
 
+    /// <summary>
+    /// Asynchronously extracts the archive file at <paramref name="sourceArchivePath"/> to <paramref name="destinationDirectory"/>.
+    /// </summary>
+    /// <param name="provider">The archive provider.</param>
+    /// <param name="sourceArchivePath">The path of the archive file to extract.</param>
+    /// <param name="destinationDirectory">The directory to extract into. Created if it does not exist.</param>
+    /// <param name="options">Extraction options, including safety limits. Defaults to <see cref="ArchiveExtractionOptions"/> defaults.</param>
+    /// <param name="cancellationToken">A token used to cancel the operation.</param>
+    /// <exception cref="InvalidDataException">An entry has an unsafe name or a safety limit was exceeded.</exception>
     public static async Task ExtractToDirectoryAsync(
         this IArchiveProvider provider,
         string sourceArchivePath,

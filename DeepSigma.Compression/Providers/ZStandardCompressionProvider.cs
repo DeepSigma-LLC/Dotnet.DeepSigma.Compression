@@ -3,21 +3,36 @@ using System.IO.Compression;
 
 namespace DeepSigma.Compression.Providers;
 
-
-public sealed class ZstandardCompressionProvider: ICompressionProvider
+/// <summary>
+/// An <see cref="ICompressionProvider"/> backed by the Zstandard (zstd) algorithm.
+/// </summary>
+public sealed class ZstandardCompressionProvider : ICompressionProvider
 {
-    public string Algorithm => "z-standard";
+    /// <inheritdoc />
+    public string Algorithm => "zstd";
 
+    /// <summary>
+    /// The compression quality (level). Higher values compress more at the cost of speed.
+    /// </summary>
     public int Quality { get; }
 
+    /// <summary>
+    /// Whether a content checksum is appended to the compressed output.
+    /// </summary>
     public bool AppendChecksum { get; }
 
+    /// <summary>
+    /// Creates a new <see cref="ZstandardCompressionProvider"/>.
+    /// </summary>
+    /// <param name="quality">The compression quality (level). Defaults to <c>3</c>.</param>
+    /// <param name="appendChecksum">Whether to append a content checksum. Defaults to <c>true</c>.</param>
     public ZstandardCompressionProvider(int quality = 3, bool appendChecksum = true)
     {
         Quality = quality;
         AppendChecksum = appendChecksum;
     }
 
+    /// <inheritdoc />
     public Stream CreateCompressionStream(Stream destination, bool leaveOpen = false)
     {
         var options = new ZstandardCompressionOptions
@@ -32,6 +47,7 @@ public sealed class ZstandardCompressionProvider: ICompressionProvider
             leaveOpen);
     }
 
+    /// <inheritdoc />
     public Stream CreateDecompressionStream(Stream source, bool leaveOpen = false)
     {
         return new ZstandardStream(

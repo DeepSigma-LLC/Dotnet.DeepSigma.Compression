@@ -53,6 +53,21 @@ public sealed class CompressionProviderTests
     [InlineData("gzip")]
     [InlineData("brotli")]
     [InlineData("zstd")]
+    public void Compress_ByteArray_RoundTrips(string algorithm)
+    {
+        ICompressionProvider provider = ProviderFactory.CreateCompression(algorithm);
+        byte[] original = DeterministicBytes(50_000);
+
+        byte[] compressed = provider.Compress(original);
+        byte[] restored = provider.Decompress(compressed);
+
+        Assert.Equal(original, restored);
+    }
+
+    [Theory]
+    [InlineData("gzip")]
+    [InlineData("brotli")]
+    [InlineData("zstd")]
     public void Compress_HighlyCompressibleData_ShrinksOutput(string algorithm)
     {
         ICompressionProvider provider = ProviderFactory.CreateCompression(algorithm);

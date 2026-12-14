@@ -3,16 +3,25 @@
 namespace DeepSigma.Compression.Archives;
 
 /// <summary>
-/// Provider used to compose seperate archive and compression actions into a single workflow.
+/// Composes an <see cref="IArchiveProvider"/> with an <see cref="ICompressionProvider"/>
+/// so that an archive is transparently compressed on write and decompressed on read
+/// (for example <c>tar.zstd</c>). From the caller's perspective it behaves like any
+/// other archive provider.
 /// </summary>
-public sealed class CompressedArchiveProvider: IArchiveProvider
+public sealed class CompressedArchiveProvider : IArchiveProvider
 {
     private readonly IArchiveProvider _archive;
     private readonly ICompressionProvider _compression;
 
+    /// <inheritdoc />
     public string Format =>
         $"{_archive.Format}.{_compression.Algorithm}";
 
+    /// <summary>
+    /// Creates a provider that layers <paramref name="compression"/> over <paramref name="archive"/>.
+    /// </summary>
+    /// <param name="archive">The underlying archive format provider.</param>
+    /// <param name="compression">The compression provider applied around the archive stream.</param>
     public CompressedArchiveProvider(
         IArchiveProvider archive,
         ICompressionProvider compression)
@@ -21,6 +30,7 @@ public sealed class CompressedArchiveProvider: IArchiveProvider
         _compression = compression;
     }
 
+    /// <inheritdoc />
     public IArchiveWriter CreateArchive(
         Stream destination,
         bool leaveOpen = false)
@@ -43,6 +53,7 @@ public sealed class CompressedArchiveProvider: IArchiveProvider
         }
     }
 
+    /// <inheritdoc />
     public IArchiveReader OpenArchive(
         Stream source,
         bool leaveOpen = false)
@@ -65,6 +76,7 @@ public sealed class CompressedArchiveProvider: IArchiveProvider
         }
     }
 
+    /// <inheritdoc />
     public async Task<IArchiveWriter> CreateArchiveAsync(
         Stream destination,
         bool leaveOpen = false,
@@ -91,6 +103,7 @@ public sealed class CompressedArchiveProvider: IArchiveProvider
         }
     }
 
+    /// <inheritdoc />
     public async Task<IArchiveReader> OpenArchiveAsync(
         Stream source,
         bool leaveOpen = false,

@@ -3,11 +3,16 @@ using System.Formats.Tar;
 
 namespace DeepSigma.Compression.Archives.Tar;
 
-public sealed class TarArchiveProvider
-    : IArchiveProvider
+/// <summary>
+/// An <see cref="IArchiveProvider"/> for the tar format (PAX entries).
+/// Tar is a streaming format: entries are read and written sequentially.
+/// </summary>
+public sealed class TarArchiveProvider : IArchiveProvider
 {
+    /// <inheritdoc />
     public string Format => "tar";
 
+    /// <inheritdoc />
     public IArchiveWriter CreateArchive(
         Stream destination,
         bool leaveOpen = false)
@@ -19,6 +24,7 @@ public sealed class TarArchiveProvider
                 leaveOpen));
     }
 
+    /// <inheritdoc />
     public IArchiveReader OpenArchive(
         Stream source,
         bool leaveOpen = false)
@@ -27,6 +33,7 @@ public sealed class TarArchiveProvider
             new TarReader(source, leaveOpen));
     }
 
+    /// <inheritdoc />
     public Task<IArchiveWriter> CreateArchiveAsync(
         Stream destination,
         bool leaveOpen = false,
@@ -38,6 +45,7 @@ public sealed class TarArchiveProvider
             CreateArchive(destination, leaveOpen));
     }
 
+    /// <inheritdoc />
     public Task<IArchiveReader> OpenArchiveAsync(
         Stream source,
         bool leaveOpen = false,
