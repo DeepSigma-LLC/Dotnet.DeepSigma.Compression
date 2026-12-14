@@ -689,4 +689,6 @@ public static class ArchiveFileSystemExtensions
                 "Maximum extracted archive size exceeded.");
         }
     }
+
+    #endregion
 }

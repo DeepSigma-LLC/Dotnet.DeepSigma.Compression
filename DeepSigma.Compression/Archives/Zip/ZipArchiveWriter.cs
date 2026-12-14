@@ -3,7 +3,7 @@ using System.IO.Compression;
 
 namespace DeepSigma.Compression.Archives.Zip;
 
-internal sealed class ZipArchiveWriter: IArchiveWriter
+internal sealed class ZipArchiveWriter: IStreamingArchiveWriter
 {
     private readonly ZipArchive _archive;
     private readonly CompressionLevel _level;
@@ -14,6 +14,30 @@ internal sealed class ZipArchiveWriter: IArchiveWriter
     {
         _archive = archive;
         _level = level;
+    }
+
+    public void AddEntry(string name, Stream source)
+    {
+        using var entry = CreateEntry(name);
+
+        source.CopyTo(entry);
+    }
+
+    public async Task AddEntryAsync(
+        string name,
+        Stream source,
+        CancellationToken cancellationToken = default)
+    {
+        var entry = await CreateEntryAsync(
+            name,
+            cancellationToken);
+
+        await using (entry)
+        {
+            await source.CopyToAsync(
+                entry,
+                cancellationToken);
+        }
     }
 
     public Stream CreateEntry(string name)
