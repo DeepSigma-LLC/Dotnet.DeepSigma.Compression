@@ -47,22 +47,26 @@ public sealed class ArchiveRoundTripTests
     [InlineData("tar.zstd")]
     public async Task CreateFromDirectoryAsync_Then_ExtractToDirectoryAsync_PreservesContent(string format)
     {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+
         IArchiveProvider provider = ProviderFactory.CreateArchive(format);
 
         using var source = new TempDirectory();
         byte[] payload = Encoding.UTF8.GetBytes(
             string.Concat(Enumerable.Repeat("payload-", 10_000)));
-        await File.WriteAllBytesAsync(source.Combine("big.bin"), payload);
+        await File.WriteAllBytesAsync(source.Combine("big.bin"), payload, ct);
 
         using var archiveStream = new MemoryStream();
-        await provider.CreateFromDirectoryAsync(source.Path, archiveStream, leaveOpen: true);
+        await provider.CreateFromDirectoryAsync(
+            source.Path, archiveStream, leaveOpen: true, cancellationToken: ct);
 
         archiveStream.Position = 0;
 
         using var destination = new TempDirectory();
-        await provider.ExtractToDirectoryAsync(archiveStream, destination.Path);
+        await provider.ExtractToDirectoryAsync(
+            archiveStream, destination.Path, cancellationToken: ct);
 
-        byte[] extracted = await File.ReadAllBytesAsync(destination.Combine("big.bin"));
+        byte[] extracted = await File.ReadAllBytesAsync(destination.Combine("big.bin"), ct);
         Assert.Equal(payload, extracted);
     }
 

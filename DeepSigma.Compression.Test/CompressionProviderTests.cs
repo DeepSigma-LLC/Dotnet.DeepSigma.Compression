@@ -34,17 +34,19 @@ public sealed class CompressionProviderTests
     [InlineData("zstd")]
     public async Task CompressAsync_Then_DecompressAsync_RoundTrips(string algorithm)
     {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+
         ICompressionProvider provider = ProviderFactory.CreateCompression(algorithm);
         byte[] original = Encoding.UTF8.GetBytes(
             string.Concat(Enumerable.Repeat("The quick brown fox. ", 5_000)));
 
         using var compressed = new MemoryStream();
-        await provider.CompressAsync(new MemoryStream(original), compressed);
+        await provider.CompressAsync(new MemoryStream(original), compressed, ct);
 
         compressed.Position = 0;
 
         using var restored = new MemoryStream();
-        await provider.DecompressAsync(compressed, restored);
+        await provider.DecompressAsync(compressed, restored, ct);
 
         Assert.Equal(original, restored.ToArray());
     }

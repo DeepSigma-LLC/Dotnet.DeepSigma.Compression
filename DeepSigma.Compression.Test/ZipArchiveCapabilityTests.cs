@@ -49,11 +49,14 @@ public sealed class ZipArchiveCapabilityTests
             ("one.txt", "1"),
             ("two.txt", "2"));
 
-        await using var reader = await provider.OpenArchiveAsync(stream, leaveOpen: true);
+        CancellationToken ct = TestContext.Current.CancellationToken;
+
+        await using var reader = await provider.OpenArchiveAsync(
+            stream, leaveOpen: true, cancellationToken: ct);
 
         var names = new List<string>();
 
-        while (await reader.GetNextEntryAsync() is ArchiveEntry entry)
+        while (await reader.GetNextEntryAsync(ct) is ArchiveEntry entry)
         {
             names.Add(entry.Name);
         }
