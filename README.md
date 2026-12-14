@@ -38,6 +38,10 @@ supports**, so the directory helpers below work for all formats. Random access
 and streaming writes are **optional capabilities** that zip additionally
 implements.
 
+**Thread safety:** providers (`ICompressionProvider`, `IArchiveProvider`) hold no
+mutable state and are safe to reuse and share across threads. A reader or writer,
+however, wraps a single stream — use one from a single thread and do not share it.
+
 ## Compression
 
 The consuming code does not need to know which algorithm is used — it depends only
@@ -52,6 +56,8 @@ using DeepSigma.Compression.Providers;
 
 ICompressionProvider provider = new GZipCompressionProvider();
 
+byte[] data = File.ReadAllBytes("data.bin");
+
 byte[] compressed = provider.Compress(data);
 byte[] original   = provider.Decompress(compressed);
 ```
@@ -61,10 +67,19 @@ byte[] original   = provider.Decompress(compressed);
 ```csharp
 ICompressionProvider provider = new BrotliCompressionProvider();
 
-await using var source      = File.OpenRead("data.json");
-await using var destination = File.Create("data.json.br");
+// Compress a file.
+await using (var source      = File.OpenRead("data.json"))
+await using (var destination = File.Create("data.json.br"))
+{
+    await provider.CompressAsync(source, destination);
+}
 
-await provider.CompressAsync(source, destination);
+// Decompress it back.
+await using (var source      = File.OpenRead("data.json.br"))
+await using (var destination = File.Create("data.json"))
+{
+    await provider.DecompressAsync(source, destination);
+}
 ```
 
 ### Incremental compression
@@ -78,6 +93,7 @@ await using var destination = File.Create("data.gz");
 await using var compression = provider.CreateCompressionStream(destination);
 await using var writer       = new StreamWriter(compression);
 
+// reader here is any data source, e.g. a DbDataReader.
 while (await reader.ReadAsync())
 {
     await writer.WriteLineAsync(reader.GetString(0));
@@ -178,6 +194,11 @@ while (await archive.GetNextEntryAsync() is { } entry)
 }
 ```
 
+An entry's `DataStream` is owned by the reader and is valid only until the next
+`GetNextEntry`/`GetNextEntryAsync` call or until the reader is disposed — copy the
+data if you need it to live longer. (Streams from `OpenEntry`, below, are yours to
+dispose.)
+
 By name (zip and other random-access formats):
 
 ```csharp
@@ -245,6 +266,11 @@ Failures are typed so you can tell a hostile archive from merely corrupt data:
 - `ArchiveException` — the base type (also used for other malformed-archive errors).
   Catch this to handle any archive failure.
 
+Two extraction guards predate this hierarchy and throw `IOException` instead: a
+symlink/reparse point encountered on the extraction path, and a target file that
+already exists when `OverwriteFiles` is `false`. Catch `IOException` as well if you
+need to handle those.
+
 ```csharp
 try
 {
@@ -260,17 +286,24 @@ catch (ArchiveLimitExceededException ex)
 }
 ```
 
-## Separating serialization from compression
+## Composing with your own serializer
 
-Keep serialization out of `ICompressionProvider`. Compose a separate serialization
-abstraction with compression to build a modular pipeline without coupling the two:
+The library deliberately has no serialization abstraction — `ICompressionProvider`
+only deals in streams. To serialize-then-compress, write your serializer's output
+into the compression stream. Any serializer that writes to a `Stream` works (here,
+`System.Text.Json`):
 
 ```csharp
-await using var compression =
-    compressionProvider.CreateCompressionStream(destination, leaveOpen: true);
+ICompressionProvider provider = new GZipCompressionProvider();
 
-await serializationProvider.SerializeAsync(compression, data);
+await using var destination = File.Create("data.json.gz");
+await using var compression = provider.CreateCompressionStream(destination);
+
+await JsonSerializer.SerializeAsync(compression, value);
 ```
+
+Keeping the two concerns separate lets you choose serialization and compression
+independently.
 
 ## Requirements
 
