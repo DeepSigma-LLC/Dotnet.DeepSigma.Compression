@@ -26,8 +26,11 @@ public sealed class ArchiveSecurityTests
         using var archive = BuildTar((maliciousName, "pwned"));
         using var destination = new TempDirectory();
 
-        Assert.Throws<InvalidDataException>(
+        var ex = Assert.Throws<ArchiveSecurityException>(
             () => provider.ExtractToDirectory(archive, destination.Path));
+
+        // Subtypes are catchable via the ArchiveException base.
+        Assert.IsAssignableFrom<ArchiveException>(ex);
     }
 
     [Theory]
@@ -39,7 +42,7 @@ public sealed class ArchiveSecurityTests
         using var archive = BuildTar((maliciousName, "pwned"));
         using var destination = new TempDirectory();
 
-        Assert.Throws<InvalidDataException>(
+        Assert.Throws<ArchiveSecurityException>(
             () => provider.ExtractToDirectory(archive, destination.Path));
     }
 
@@ -55,8 +58,10 @@ public sealed class ArchiveSecurityTests
 
         var options = new ArchiveExtractionOptions(MaxEntries: 2);
 
-        Assert.Throws<InvalidDataException>(
+        var ex = Assert.Throws<ArchiveLimitExceededException>(
             () => provider.ExtractToDirectory(archive, destination.Path, options));
+
+        Assert.Equal(ArchiveLimit.EntryCount, ex.Limit);
     }
 
     [Fact]
@@ -68,8 +73,10 @@ public sealed class ArchiveSecurityTests
 
         var options = new ArchiveExtractionOptions(MaxExtractedBytes: 1_000);
 
-        Assert.Throws<InvalidDataException>(
+        var ex = Assert.Throws<ArchiveLimitExceededException>(
             () => provider.ExtractToDirectory(archive, destination.Path, options));
+
+        Assert.Equal(ArchiveLimit.ExtractedBytes, ex.Limit);
     }
 
     [Fact]

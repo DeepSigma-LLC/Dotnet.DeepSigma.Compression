@@ -227,8 +227,29 @@ var options = new ArchiveExtractionOptions(
 tar.ExtractToDirectory("untrusted.tar", "safe-folder", options);
 ```
 
-An entry with an unsafe name or that would exceed a limit throws
-`InvalidDataException`.
+Failures are typed so you can tell a hostile archive from merely corrupt data:
+
+- `ArchiveSecurityException` — an entry with an unsafe name or path (zip-slip,
+  absolute/rooted path, reserved filename). Exposes `EntryName`.
+- `ArchiveLimitExceededException` — a safety limit was hit. Exposes `Limit`
+  (`EntryCount` or `ExtractedBytes`).
+- `ArchiveException` — the base type (also used for other malformed-archive errors).
+  Catch this to handle any archive failure.
+
+```csharp
+try
+{
+    Archive.ExtractToDirectory("untrusted.tar", "safe-folder", options);
+}
+catch (ArchiveSecurityException ex)
+{
+    logger.LogWarning("Blocked unsafe archive entry: {Entry}", ex.EntryName);
+}
+catch (ArchiveLimitExceededException ex)
+{
+    logger.LogWarning("Archive exceeded the {Limit} limit", ex.Limit);
+}
+```
 
 ## Separating serialization from compression
 

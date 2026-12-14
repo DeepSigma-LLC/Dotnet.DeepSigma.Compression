@@ -222,7 +222,8 @@ public static class ArchiveFileSystemExtensions
     /// <param name="destinationDirectory">The directory to extract into. Created if it does not exist.</param>
     /// <param name="options">Extraction options, including safety limits. Defaults to <see cref="ArchiveExtractionOptions"/> defaults.</param>
     /// <param name="leaveOpen"><c>true</c> to leave <paramref name="source"/> open after extraction.</param>
-    /// <exception cref="InvalidDataException">An entry has an unsafe name or a safety limit was exceeded.</exception>
+    /// <exception cref="ArchiveSecurityException">An entry has an unsafe name or path (for example zip-slip).</exception>
+    /// <exception cref="ArchiveLimitExceededException">A safety limit in <paramref name="options"/> was exceeded.</exception>
     public static void ExtractToDirectory(
         this IArchiveProvider provider,
         Stream source,
@@ -267,7 +268,7 @@ public static class ArchiveFileSystemExtensions
 
             if (entry.DataStream is not Stream data)
             {
-                throw new InvalidDataException(
+                throw new ArchiveException(
                     $"Unsupported archive entry: {entry.Name}");
             }
 
@@ -314,7 +315,8 @@ public static class ArchiveFileSystemExtensions
     /// <param name="options">Extraction options, including safety limits. Defaults to <see cref="ArchiveExtractionOptions"/> defaults.</param>
     /// <param name="leaveOpen"><c>true</c> to leave <paramref name="source"/> open after extraction.</param>
     /// <param name="cancellationToken">A token used to cancel the operation.</param>
-    /// <exception cref="InvalidDataException">An entry has an unsafe name or a safety limit was exceeded.</exception>
+    /// <exception cref="ArchiveSecurityException">An entry has an unsafe name or path (for example zip-slip).</exception>
+    /// <exception cref="ArchiveLimitExceededException">A safety limit in <paramref name="options"/> was exceeded.</exception>
     public static async Task ExtractToDirectoryAsync(
         this IArchiveProvider provider,
         Stream source,
@@ -367,7 +369,7 @@ public static class ArchiveFileSystemExtensions
 
             if (entry.DataStream is not Stream data)
             {
-                throw new InvalidDataException(
+                throw new ArchiveException(
                     $"Unsupported archive entry: {entry.Name}");
             }
 
@@ -411,7 +413,8 @@ public static class ArchiveFileSystemExtensions
     /// <param name="sourceArchivePath">The path of the archive file to extract.</param>
     /// <param name="destinationDirectory">The directory to extract into. Created if it does not exist.</param>
     /// <param name="options">Extraction options, including safety limits. Defaults to <see cref="ArchiveExtractionOptions"/> defaults.</param>
-    /// <exception cref="InvalidDataException">An entry has an unsafe name or a safety limit was exceeded.</exception>
+    /// <exception cref="ArchiveSecurityException">An entry has an unsafe name or path (for example zip-slip).</exception>
+    /// <exception cref="ArchiveLimitExceededException">A safety limit in <paramref name="options"/> was exceeded.</exception>
     public static void ExtractToDirectory(
         this IArchiveProvider provider,
         string sourceArchivePath,
@@ -438,7 +441,8 @@ public static class ArchiveFileSystemExtensions
     /// <param name="destinationDirectory">The directory to extract into. Created if it does not exist.</param>
     /// <param name="options">Extraction options, including safety limits. Defaults to <see cref="ArchiveExtractionOptions"/> defaults.</param>
     /// <param name="cancellationToken">A token used to cancel the operation.</param>
-    /// <exception cref="InvalidDataException">An entry has an unsafe name or a safety limit was exceeded.</exception>
+    /// <exception cref="ArchiveSecurityException">An entry has an unsafe name or path (for example zip-slip).</exception>
+    /// <exception cref="ArchiveLimitExceededException">A safety limit in <paramref name="options"/> was exceeded.</exception>
     public static async Task ExtractToDirectoryAsync(
         this IArchiveProvider provider,
         string sourceArchivePath,
@@ -610,7 +614,7 @@ public static class ArchiveFileSystemExtensions
     {
         if (string.IsNullOrWhiteSpace(entryName))
         {
-            throw new InvalidDataException(
+            throw new ArchiveException(
                 "Archive entry name cannot be empty.");
         }
 
@@ -621,8 +625,8 @@ public static class ArchiveFileSystemExtensions
             normalized.Contains(':') ||
             Path.IsPathRooted(normalized))
         {
-            throw new InvalidDataException(
-                $"Invalid archive entry path: {entryName}");
+            throw new ArchiveSecurityException(
+                $"Invalid archive entry path: {entryName}", entryName);
         }
 
         string[] segments = normalized.Split(
@@ -631,8 +635,8 @@ public static class ArchiveFileSystemExtensions
 
         if (segments.Length == 0)
         {
-            throw new InvalidDataException(
-                $"Invalid archive entry path: {entryName}");
+            throw new ArchiveSecurityException(
+                $"Invalid archive entry path: {entryName}", entryName);
         }
 
         foreach (string segment in segments)
@@ -642,8 +646,8 @@ public static class ArchiveFileSystemExtensions
                 segment.IndexOfAny(
                     Path.GetInvalidFileNameChars()) >= 0)
             {
-                throw new InvalidDataException(
-                    $"Invalid archive entry path: {entryName}");
+                throw new ArchiveSecurityException(
+                    $"Invalid archive entry path: {entryName}", entryName);
             }
 
             if (OperatingSystem.IsWindows() &&
@@ -651,8 +655,8 @@ public static class ArchiveFileSystemExtensions
                  segment.EndsWith(' ') ||
                  IsWindowsReservedName(segment)))
             {
-                throw new InvalidDataException(
-                    $"Invalid Windows filename: {segment}");
+                throw new ArchiveSecurityException(
+                    $"Invalid Windows filename: {segment}", entryName);
             }
         }
 
@@ -662,8 +666,8 @@ public static class ArchiveFileSystemExtensions
         if (!IsWithinDirectory(root, destination) ||
             Path.GetRelativePath(root, destination) == ".")
         {
-            throw new InvalidDataException(
-                $"Archive entry escapes the destination: {entryName}");
+            throw new ArchiveSecurityException(
+                $"Archive entry escapes the destination: {entryName}", entryName);
         }
 
         return destination;
@@ -747,7 +751,8 @@ public static class ArchiveFileSystemExtensions
     {
         if (entryCount > options.MaxEntries)
         {
-            throw new InvalidDataException(
+            throw new ArchiveLimitExceededException(
+                ArchiveLimit.EntryCount,
                 "Maximum archive entry count exceeded.");
         }
     }
@@ -759,7 +764,8 @@ public static class ArchiveFileSystemExtensions
     {
         if (bytesRead > options.MaxExtractedBytes - totalBytes)
         {
-            throw new InvalidDataException(
+            throw new ArchiveLimitExceededException(
+                ArchiveLimit.ExtractedBytes,
                 "Maximum extracted archive size exceeded.");
         }
     }

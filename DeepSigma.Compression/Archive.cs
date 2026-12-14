@@ -158,7 +158,8 @@ public static class Archive
     /// <param name="destinationDirectory">The directory to extract into. Created if it does not exist.</param>
     /// <param name="options">Extraction options, including safety limits.</param>
     /// <exception cref="NotSupportedException">The source extension is not a recognized archive format.</exception>
-    /// <exception cref="InvalidDataException">An entry has an unsafe name or a safety limit was exceeded.</exception>
+    /// <exception cref="ArchiveSecurityException">An entry has an unsafe name or path (for example zip-slip).</exception>
+    /// <exception cref="ArchiveLimitExceededException">A safety limit in <paramref name="options"/> was exceeded.</exception>
     public static void ExtractToDirectory(
         string sourceArchivePath,
         string destinationDirectory,
@@ -176,7 +177,8 @@ public static class Archive
     /// <param name="options">Extraction options, including safety limits.</param>
     /// <param name="cancellationToken">A token used to cancel the operation.</param>
     /// <exception cref="NotSupportedException">The source extension is not a recognized archive format.</exception>
-    /// <exception cref="InvalidDataException">An entry has an unsafe name or a safety limit was exceeded.</exception>
+    /// <exception cref="ArchiveSecurityException">An entry has an unsafe name or path (for example zip-slip).</exception>
+    /// <exception cref="ArchiveLimitExceededException">A safety limit in <paramref name="options"/> was exceeded.</exception>
     public static Task ExtractToDirectoryAsync(
         string sourceArchivePath,
         string destinationDirectory,
