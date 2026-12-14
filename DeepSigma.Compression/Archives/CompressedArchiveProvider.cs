@@ -1,4 +1,5 @@
 ﻿using DeepSigma.Compression.Abstraction;
+using DeepSigma.Compression.Archives.Zip;
 
 namespace DeepSigma.Compression.Archives;
 
@@ -20,12 +21,29 @@ public sealed class CompressedArchiveProvider : IArchiveProvider
     /// <summary>
     /// Creates a provider that layers <paramref name="compression"/> over <paramref name="archive"/>.
     /// </summary>
-    /// <param name="archive">The underlying archive format provider.</param>
+    /// <param name="archive">The underlying archive format provider. Must be a streaming format such as tar.</param>
     /// <param name="compression">The compression provider applied around the archive stream.</param>
+    /// <exception cref="ArgumentException"><paramref name="archive"/> is a zip provider, which cannot be layered under compression.</exception>
     public CompressedArchiveProvider(
         IArchiveProvider archive,
         ICompressionProvider compression)
     {
+        ArgumentNullException.ThrowIfNull(archive);
+        ArgumentNullException.ThrowIfNull(compression);
+
+        // Zip is already a compressed, random-access format whose reader needs a
+        // seekable stream, which a compression stream is not. Layering compression
+        // over it is both redundant and unreadable, so reject it up front. Compose
+        // compression over a streaming format such as tar instead.
+        if (archive is ZipArchiveProvider)
+        {
+            throw new ArgumentException(
+                "Zip cannot be layered under additional compression; it is already " +
+                "compressed and its reader requires a seekable stream. Use " +
+                "ZipArchiveProvider directly, or compress a tar archive instead.",
+                nameof(archive));
+        }
+
         _archive = archive;
         _compression = compression;
     }

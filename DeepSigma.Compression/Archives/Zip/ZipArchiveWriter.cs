@@ -16,35 +16,34 @@ internal sealed class ZipArchiveWriter: IStreamingArchiveWriter
         _level = level;
     }
 
-    public void AddEntry(string name, Stream source)
+    public void AddEntry(string name, Stream source, DateTimeOffset? lastModified = null)
     {
-        using var entry = CreateEntry(name);
+        var entry = CreateZipEntry(name, _level, lastModified);
 
-        source.CopyTo(entry);
+        using var stream = entry.Open();
+
+        source.CopyTo(stream);
     }
 
     public async Task AddEntryAsync(
         string name,
         Stream source,
+        DateTimeOffset? lastModified = null,
         CancellationToken cancellationToken = default)
     {
-        var entry = await CreateEntryAsync(
-            name,
-            cancellationToken);
+        var entry = CreateZipEntry(name, _level, lastModified);
 
-        await using (entry)
+        var stream = await entry.OpenAsync(cancellationToken);
+
+        await using (stream)
         {
-            await source.CopyToAsync(
-                entry,
-                cancellationToken);
+            await source.CopyToAsync(stream, cancellationToken);
         }
     }
 
     public Stream CreateEntry(string name)
     {
-        var entry = _archive.CreateEntry(name, _level);
-
-        return entry.Open();
+        return _archive.CreateEntry(name, _level).Open();
     }
 
     public async Task<Stream> CreateEntryAsync(
@@ -53,30 +52,43 @@ internal sealed class ZipArchiveWriter: IStreamingArchiveWriter
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        var entry = _archive.CreateEntry(name, _level);
-
-        return await entry.OpenAsync(cancellationToken);
+        return await _archive.CreateEntry(name, _level)
+            .OpenAsync(cancellationToken);
     }
 
-
-    public void AddDirectory(string name)
+    public void AddDirectory(string name, DateTimeOffset? lastModified = null)
     {
-        name = name.TrimEnd('/') + "/";
-
-        _archive.CreateEntry(
-            name,
-            CompressionLevel.NoCompression);
+        CreateZipEntry(
+            name.TrimEnd('/') + "/",
+            CompressionLevel.NoCompression,
+            lastModified);
     }
 
     public Task AddDirectoryAsync(
         string name,
+        DateTimeOffset? lastModified = null,
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        AddDirectory(name);
+        AddDirectory(name, lastModified);
 
         return Task.CompletedTask;
+    }
+
+    private ZipArchiveEntry CreateZipEntry(
+        string name,
+        CompressionLevel level,
+        DateTimeOffset? lastModified)
+    {
+        var entry = _archive.CreateEntry(name, level);
+
+        if (lastModified is { } modified)
+        {
+            entry.LastWriteTime = modified;
+        }
+
+        return entry;
     }
 
     public void Dispose()

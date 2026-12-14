@@ -14,15 +14,16 @@ public static class ArchiveExtensions
     /// <param name="archive">The archive writer.</param>
     /// <param name="name">The entry name (path) within the archive.</param>
     /// <param name="data">The entry's contents.</param>
-    public static void AddEntry(this IArchiveWriter archive, string name, byte[] data)
+    /// <param name="lastModified">The entry's last-modified time to record, or <c>null</c> for the format default.</param>
+    public static void AddEntry(this IArchiveWriter archive, string name, byte[] data, DateTimeOffset? lastModified = null)
     {
         using var source = new MemoryStream(data);
 
-        archive.AddEntry(name, source);
+        archive.AddEntry(name, source, lastModified);
     }
 
     /// <summary>
-    /// Adds a file from disk as an entry.
+    /// Adds a file from disk as an entry, recording the file's last-write time.
     /// </summary>
     /// <param name="archive">The archive writer.</param>
     /// <param name="path">The path of the file to add.</param>
@@ -35,11 +36,12 @@ public static class ArchiveExtensions
 
         archive.AddEntry(
             entryName ?? Path.GetFileName(path),
-            source);
+            source,
+            File.GetLastWriteTime(path));
     }
 
     /// <summary>
-    /// Asynchronously adds a file from disk as an entry.
+    /// Asynchronously adds a file from disk as an entry, recording the file's last-write time.
     /// </summary>
     /// <param name="archive">The archive writer.</param>
     /// <param name="path">The path of the file to add.</param>
@@ -54,6 +56,7 @@ public static class ArchiveExtensions
         await archive.AddEntryAsync(
             entryName ?? Path.GetFileName(path),
             source,
+            File.GetLastWriteTime(path),
             cancellationToken);
     }
 }

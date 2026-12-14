@@ -44,7 +44,7 @@ public static class ArchiveFileSystemExtensions
 
         if (options.IncludeBaseDirectory)
         {
-            archive.AddDirectory(prefix);
+            archive.AddDirectory(prefix, Directory.GetLastWriteTime(root));
         }
 
         foreach (string path in EnumerateEntries(root))
@@ -55,7 +55,7 @@ public static class ArchiveFileSystemExtensions
             {
                 if (options.IncludeEmptyDirectories)
                 {
-                    archive.AddDirectory(name);
+                    archive.AddDirectory(name, Directory.GetLastWriteTime(path));
                 }
 
                 continue;
@@ -63,7 +63,7 @@ public static class ArchiveFileSystemExtensions
 
             using var source = File.OpenRead(path);
 
-            archive.AddEntry(name, source);
+            archive.AddEntry(name, source, File.GetLastWriteTime(path));
         }
     }
 
@@ -104,6 +104,7 @@ public static class ArchiveFileSystemExtensions
         {
             await archive.AddDirectoryAsync(
                 prefix,
+                Directory.GetLastWriteTime(root),
                 cancellationToken);
         }
 
@@ -119,6 +120,7 @@ public static class ArchiveFileSystemExtensions
                 {
                     await archive.AddDirectoryAsync(
                         name,
+                        Directory.GetLastWriteTime(path),
                         cancellationToken);
                 }
 
@@ -130,6 +132,7 @@ public static class ArchiveFileSystemExtensions
             await archive.AddEntryAsync(
                 name,
                 source,
+                File.GetLastWriteTime(path),
                 cancellationToken);
         }
     }
@@ -277,32 +280,35 @@ public static class ArchiveFileSystemExtensions
 
             EnsureNoReparsePoints(path);
 
-            using var destination = new FileStream(
+            using (var destination = new FileStream(
                 path,
                 options.OverwriteFiles
                     ? FileMode.Create
                     : FileMode.CreateNew,
                 FileAccess.Write,
                 FileShare.None,
-                BufferSize);
-
-            int bytesRead;
-
-            while ((bytesRead = data.Read(
-                buffer, 0, buffer.Length)) > 0)
+                BufferSize))
             {
-                ValidateExtractedSize(
-                    totalBytes,
-                    bytesRead,
-                    options);
+                int bytesRead;
 
-                destination.Write(
-                    buffer,
-                    0,
-                    bytesRead);
+                while ((bytesRead = data.Read(
+                    buffer, 0, buffer.Length)) > 0)
+                {
+                    ValidateExtractedSize(
+                        totalBytes,
+                        bytesRead,
+                        options);
 
-                totalBytes += bytesRead;
+                    destination.Write(
+                        buffer,
+                        0,
+                        bytesRead);
+
+                    totalBytes += bytesRead;
+                }
             }
+
+            RestoreLastModified(path, entry.LastModified);
         }
     }
 
@@ -378,27 +384,30 @@ public static class ArchiveFileSystemExtensions
 
             EnsureNoReparsePoints(path);
 
-            await using var destination = OpenWriteAsync(
+            await using (var destination = OpenWriteAsync(
                 path,
-                options.OverwriteFiles);
-
-            int bytesRead;
-
-            while ((bytesRead = await data.ReadAsync(
-                buffer.AsMemory(),
-                cancellationToken)) > 0)
+                options.OverwriteFiles))
             {
-                ValidateExtractedSize(
-                    totalBytes,
-                    bytesRead,
-                    options);
+                int bytesRead;
 
-                await destination.WriteAsync(
-                    buffer.AsMemory(0, bytesRead),
-                    cancellationToken);
+                while ((bytesRead = await data.ReadAsync(
+                    buffer.AsMemory(),
+                    cancellationToken)) > 0)
+                {
+                    ValidateExtractedSize(
+                        totalBytes,
+                        bytesRead,
+                        options);
 
-                totalBytes += bytesRead;
+                    await destination.WriteAsync(
+                        buffer.AsMemory(0, bytesRead),
+                        cancellationToken);
+
+                    totalBytes += bytesRead;
+                }
             }
+
+            RestoreLastModified(path, entry.LastModified);
         }
     }
 
@@ -754,6 +763,33 @@ public static class ArchiveFileSystemExtensions
             throw new ArchiveLimitExceededException(
                 ArchiveLimit.EntryCount,
                 "Maximum archive entry count exceeded.");
+        }
+    }
+
+    private static void RestoreLastModified(
+        string path,
+        DateTimeOffset lastModified)
+    {
+        // Only files have their timestamp restored; directory times are left as
+        // written since creating children would change them anyway. Skip unset
+        // sentinels and never let a timestamp failure abort extraction.
+        if (lastModified == default)
+        {
+            return;
+        }
+
+        try
+        {
+            File.SetLastWriteTimeUtc(path, lastModified.UtcDateTime);
+        }
+        catch (IOException)
+        {
+        }
+        catch (UnauthorizedAccessException)
+        {
+        }
+        catch (ArgumentOutOfRangeException)
+        {
         }
     }
 

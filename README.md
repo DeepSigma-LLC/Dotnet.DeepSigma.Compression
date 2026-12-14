@@ -134,6 +134,9 @@ Use the providers directly (below) when you need custom compression levels or
 want to work with streams rather than file paths. Extraction is hardened either
 way — see [Extraction safety](#extraction-safety).
 
+File modification times are preserved: `CreateFromDirectory` records each file's
+last-write time, and extraction restores it (zip uses two-second resolution).
+
 ### Using providers directly
 
 ```csharp
@@ -208,6 +211,12 @@ await archive.AddFileAsync("exposures.csv");
 ```
 
 `tarZstd.Format` reports `"tar.zstd"`.
+
+Only streaming archive formats can be composed this way. Zip is already a
+compressed, random-access format whose reader needs a seekable stream, so
+`CompressedArchiveProvider` rejects a `ZipArchiveProvider` with an
+`ArgumentException` — compress a tar archive instead, or use `ZipArchiveProvider`
+directly.
 
 ## Extraction safety
 
