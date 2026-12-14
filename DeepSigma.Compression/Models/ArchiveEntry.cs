@@ -7,7 +7,9 @@
 /// <param name="Length">The uncompressed length of the entry's data, in bytes.</param>
 /// <param name="DataStream">
 /// A read stream over the entry's data, or <c>null</c> for directory entries.
-/// For sequential readers this is only valid until the next entry is read.
+/// The reader owns this stream: it is valid only until the next entry is read or
+/// the reader is disposed, after which the reader disposes it. Copy the data if you
+/// need it to outlive that. This lifetime is the same for every archive format.
 /// </param>
 /// <param name="IsDirectory"><c>true</c> if the entry represents a directory.</param>
 /// <param name="LastModified">The entry's last modification time.</param>

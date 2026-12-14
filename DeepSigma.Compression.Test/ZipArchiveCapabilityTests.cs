@@ -122,6 +122,65 @@ public sealed class ZipArchiveCapabilityTests
         Assert.Equal("streamed-content", sr.ReadToEnd());
     }
 
+    [Fact]
+    public void ZipReader_PreviousDataStream_IsDisposedOnAdvance()
+    {
+        var provider = new ZipArchiveProvider();
+
+        using var stream = BuildZip(
+            ("a.txt", "alpha"),
+            ("b.txt", "bravo"));
+
+        using var reader = provider.OpenArchive(stream, leaveOpen: true);
+
+        ArchiveEntry? first = reader.GetNextEntry();
+        Assert.NotNull(first);
+        Stream firstData = first!.DataStream!;
+
+        // Advancing must invalidate (dispose) the previous entry's data stream.
+        reader.GetNextEntry();
+
+        Assert.Throws<ObjectDisposedException>(() => firstData.ReadByte());
+    }
+
+    [Fact]
+    public void ZipReader_LastDataStream_IsDisposedWhenReaderDisposed()
+    {
+        var provider = new ZipArchiveProvider();
+
+        using var stream = BuildZip(("a.txt", "alpha"));
+
+        Stream data;
+
+        using (var reader = provider.OpenArchive(stream, leaveOpen: true))
+        {
+            ArchiveEntry? entry = reader.GetNextEntry();
+            Assert.NotNull(entry);
+            data = entry!.DataStream!;
+        }
+
+        Assert.Throws<ObjectDisposedException>(() => data.ReadByte());
+    }
+
+    [Fact]
+    public void ZipReader_RandomAccessStream_IsOwnedByCaller()
+    {
+        var provider = new ZipArchiveProvider();
+
+        using var stream = BuildZip(("a.txt", "alpha"));
+        using var reader = provider.OpenArchive(stream, leaveOpen: true);
+
+        var random = Assert.IsAssignableFrom<IRandomAccessArchiveReader>(reader);
+
+        Stream opened = random.OpenEntry("a.txt");
+
+        // Advancing the sequential cursor must not dispose a caller-owned stream.
+        reader.GetNextEntry();
+
+        using var sr = new StreamReader(opened);
+        Assert.Equal("alpha", sr.ReadToEnd());
+    }
+
     private static MemoryStream BuildZip(params (string Name, string Content)[] entries)
     {
         var provider = new ZipArchiveProvider();
